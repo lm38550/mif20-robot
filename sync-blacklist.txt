@@ -1,0 +1,5 @@
+.git
+.gitignore
+.venv
+README.md
+init-environment.sh
