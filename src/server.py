@@ -2,7 +2,7 @@ import socket
 import math
 from event_codes import EventCodes
 
-from ev3dev2.motor import LargeMotor, OUTPUT_A, OUTPUT_C, OUTPUT_D, SpeedPercent, MoveTank
+from ev3dev2.motor import LargeMotor, OUTPUT_A, OUTPUT_B, OUTPUT_C, OUTPUT_D, SpeedPercent, MoveTank
 from ev3dev2.led import Leds
 from ev3dev2.sound import Sound
 
@@ -14,14 +14,21 @@ server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server.bind((HOST, PORT))
 server.listen(1)
 
+leds = Leds()
+leds.reset()
+
+leds.set_color("LEFT", "ORANGE")
+leds.set_color("RIGHT", "ORANGE")
 print("Waiting for client...")
 conn, addr = server.accept()
 print("Client connected:", addr)
+leds.set_color("LEFT", "GREEN")
+leds.set_color("RIGHT", "GREEN")
 
 #### Initialization ####
 MOTOR_FRONT = OUTPUT_A
-MOTOR_LEFT = OUTPUT_C
-MOTOR_RIGHT = OUTPUT_D
+MOTOR_LEFT = OUTPUT_B
+MOTOR_RIGHT = OUTPUT_C
 
 motors = {
     "FRONT": LargeMotor(MOTOR_FRONT),
@@ -35,6 +42,15 @@ tanks = {
     "LEFT_RIGHT": MoveTank(MOTOR_LEFT, MOTOR_RIGHT)
 }
 
+sound = Sound()
+sound.set_volume(10)
+
+SONG = [
+    'G4', 'A4', 'C5', 'A4', 'E5', 'E5', 'D5',
+    'G4', 'A4', 'C5', 'A4', 'D5', 'D5', 'C5', 'B4', 'A4',
+    'G4', 'A4', 'C5', 'A4', 'C5', 'D5', 'B4', 'A4', 'G4', 'G4', 'D5', 'C5',
+]
+
 def all_motors_on(front_speed, left_speed, right_speed, brake = False):
     motors["FRONT"].on(SpeedPercent(front_speed), brake, False)
     motors["LEFT"].on(SpeedPercent(left_speed), brake, False)
@@ -46,6 +62,8 @@ def all_motors_off(brake = False):
     motors["RIGHT"].off(brake)
 
 buffer = ""
+
+WHEEL_ANGLE = math.pi / 6.0
 
 left_joystick_x = 0
 left_joystick_y = 0
@@ -73,9 +91,18 @@ try:
             if event_code == EventCodes.BUTTON_NORTH:
                 pass
             elif event_code == EventCodes.BUTTON_SOUTH:
-                pass
+                if value == 1: # PRESSED
+                    for note in SONG:
+                        sound.play_note(note, 0.1, 10)
             elif event_code == EventCodes.BUTTON_EAST:
-                pass
+                if value == 1: # PRESSED
+                    leds.set_color("LEFT", "RED")
+                    leds.set_color("RIGHT", "RED")
+                    sound.play_file(wav_file="/home/robot/code/data/horn.wav", play_type=Sound.PLAY_NO_WAIT_FOR_COMPLETE)
+                    # sound.speak(text="This is a test", play_type=Sound.PLAY_NO_WAIT_FOR_COMPLETE)
+                else: # RELEASED
+                    leds.set_color("LEFT", "GREEN")
+                    leds.set_color("RIGHT", "GREEN")
             elif event_code == EventCodes.BUTTON_WEST:
                 pass
             elif event_code == EventCodes.JOYSTICK_LEFT_X:
@@ -92,32 +119,34 @@ try:
                     speed_left = 0.0
                     speed_right = 0.0
 
-                    x = left_joystick_x / 32768.0
+                    x = -left_joystick_x / 32768.0
                     y = -left_joystick_y / 32768.0
 
+                    # movement_angle = (math.atan2(y, x) + WHEEL_ANGLE) % (math.pi * 2.0)
                     movement_angle = math.atan2(y, x)
                     movement_speed = 100 * min(math.sqrt(x * x + y * y), 1.0)
 
-                    if movement_speed > 20:
-                        sync_report_value = "Left, angle: " + str(movement_angle) + ", speed: " + str(movement_speed)
-                        cos_angle = math.cos(movement_angle)
-                        sin_angle = math.sin(movement_angle)
+                    if movement_speed > 10:
+                        cosine = math.cos(movement_angle)
+                        sine = math.sin(movement_angle)
 
-                        speed_front = -movement_speed * cos_angle
-                        speed_left = movement_speed * (0.5 * cos_angle - 0.866 * sin_angle)
-                        speed_right = movement_speed * (0.5 * cos_angle + 0.866 * sin_angle)
+                        speed_front = -cosine
+                        speed_right = 0.5 * cosine + 0.866 * sine
+                        speed_left = 0.5 * cosine - 0.866 * sine
 
-                    all_motors_on(speed_front, speed_left, speed_right)
+                        all_motors_on(movement_speed * speed_front, movement_speed * speed_left, movement_speed * speed_right)
+                    else:
+                        all_motors_off()
                 elif value == 2:
                     x = right_joystick_x / 32768.0
                     y = -right_joystick_y / 32768.0
                     movement_speed = 100 * min(math.sqrt(x * x + y * y), 1.0)
 
-                    if movement_speed > 20:
+                    if movement_speed > 10:
                         if x < 0:
                             all_motors_on(movement_speed, movement_speed, movement_speed)
                         else:
-                            all_motors_on(movement_speed, movement_speed, movement_speed)
+                            all_motors_on(-movement_speed, -movement_speed, -movement_speed)
                     else:
                         all_motors_off()
  
@@ -125,3 +154,5 @@ try:
 
 finally:
     conn.close()
+
+leds.reset()
