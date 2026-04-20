@@ -63,8 +63,6 @@ def all_motors_off(brake = False):
 
 buffer = ""
 
-WHEEL_ANGLE = math.pi / 6.0
-
 left_joystick_x = 0
 left_joystick_y = 0
 right_joystick_x = 0
