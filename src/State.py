@@ -58,4 +58,8 @@ class State:
 
     def get_all(self):
         with self.__lock:
-            return self.__robot_pos, self.__robot_front, self.__ball_pos, self.__last_update
+            return (self.__robot_pos,
+                    self.__robot_front,
+                    self.__last_robot_update,
+                    self.__ball_pos,
+                    self.__last_ball_update)

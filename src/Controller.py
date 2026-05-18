@@ -31,15 +31,20 @@ class Controller:
 
 
         robot_front_vec = utils.sub_2d_coords(r_front, r_pos)
+        if robot_front_vec is None:
+            return
         theta = math.atan2(robot_front_vec[1], robot_front_vec[0])
 
         robot_ball_vec = utils.sub_2d_coords(b_pos, r_pos)
+        if robot_ball_vec is None:
+            return
         dist = math.sqrt(robot_ball_vec[0]**2 + robot_ball_vec[1]**2)
 
         if dist < self.deadzone_cm:
             global_v_x, global_v_y = 0.0, 0.0
         else:
-            global_v_x, global_v_y = robot_ball_vec * self.speed
+            global_v_x = robot_ball_vec[0] * self.speed
+            global_v_y = robot_ball_vec[1] * self.speed
 
         local_v_x = global_v_x * math.cos(theta) + global_v_y * math.sin(theta)
         local_v_y = -global_v_x * math.sin(theta) + global_v_y * math.cos(theta)
