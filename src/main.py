@@ -1,55 +1,59 @@
-import math
+import sys
+import time
 
-from ev3dev2.motor import LargeMotor, OUTPUT_A, OUTPUT_B, OUTPUT_C, OUTPUT_D, SpeedPercent
-from ev3dev2.led import Leds
-from ev3dev2.sound import Sound
+def pc_main():
+    from Receiver import Receiver
+    from Analyser import Analyser
+    from State import State
+    from Controller import Controller
+    from Sender import Sender
+    import numpy as np
 
-leds = Leds()
-sound = Sound()
+    state = State()
+    receiver = Receiver(ip="", port=8080)
 
-MOTOR_FRONT = OUTPUT_A
-MOTOR_LEFT = OUTPUT_B
-MOTOR_RIGHT = OUTPUT_C
+    try:
+        data = np.load("data/matrices_calibration.npz")
+        VM_upcam = data['VM_upcam']
+        VM_downcam = data['VM_downcam']
+    except:
+        VM_upcam = np.eye(3)
+        VM_downcam = np.eye(3)
 
-motors = {
-    "FRONT": LargeMotor(MOTOR_FRONT),
-    "LEFT": LargeMotor(MOTOR_LEFT),
-    "RIGHT": LargeMotor(MOTOR_RIGHT)
-}
+    analyser = Analyser(receiver, state, VM_upcam, VM_downcam)
+    controller = Controller(state, deadzone_cm=8.0)
+    sender = Sender(robot_ip="10.42.0.27", robot_port=5000)
 
-SONG = [
-    [ 'G4', 0.5 ], [ 'A4', 0.5 ], [ 'C5', 0.5 ], [ 'A4', 2.0 ], [ 'E5', 2.0 ], [ 'E5', 2.0 ], [ 'D5', 2.0 ],
-    [ 'G4', 0.5 ], [ 'A4', 0.5 ], [ 'C5', 0.5 ], [ 'A4', 2.0 ], [ 'D5', 2.0 ], [ 'D5', 2.0 ], [ 'C5', 2.0 ], [ 'B4', 1.0 ], [ 'A4', 2.0 ],
-    [ 'G4', 0.5 ], [ 'A4', 0.5 ], [ 'C5', 0.5 ], [ 'A4', 2.0 ], [ 'C5', 2.0 ], [ 'D5', 1.0 ], [ 'B4', 2.0 ], [ 'A4', 1.0 ], [ 'G4', 2.0 ], [ 'G4', 1.0 ], [ 'D5', 2.0 ], [ 'C5', 2.0 ],
-]
+    receiver.start()
+    analyser.start()
 
-def get_speeds_for_angle(angle_deg):
-    angle_rad = math.radians(angle_deg)
+    try:
+        while True:
+            vx, vy, rot = controller.compute_v()
 
-    cosine = math.cos(angle_rad)
-    sine = math.sin(angle_rad)
+            sender.send_packet(vx, vy, rot)
 
-    return [ -cosine,
-            0.5 * cosine - 0.866 * sine,
-            0.5 * cosine + 0.866 * sine ]
+            time.sleep(0.05)
 
-def all_motors_on(front_speed, left_speed, right_speed, brake = False):
-    motors["FRONT"].on(SpeedPercent(front_speed), brake, False)
-    motors["LEFT"].on(SpeedPercent(left_speed), brake, False)
-    motors["RIGHT"].on(SpeedPercent(right_speed), brake, False)
+    finally:
+        sender.send_packet(0.0, 0.0, 0.0)
+        receiver.stop()
+        sender.close()
 
-def all_motors_on_for_rotations(rotations, front_speed, left_speed, right_speed, brake = False):
-    motors["FRONT"].on_for_rotations(front_speed, rotations, brake, False)
-    motors["LEFT"].on_for_rotations(left_speed, rotations, brake, False)
-    motors["RIGHT"].on_for_rotations(right_speed, rotations, brake, False)
+def robot_main():
+    from Robot import Robot
+    robot = Robot(port=5000)
+    robot.play_song()
+    robot.receive_instructions()
 
-def all_motors_off(brake = False):
-    motors["FRONT"].off(brake)
-    motors["LEFT"].off(brake)
-    motors["RIGHT"].off(brake)
-
-def on_for_rotations_at_angle(rotations, speed, angle_deg, brake = False):
-    speed_front, speed_left, speed_right = get_speeds_for_angle(angle_deg)
-
-    all_motors_on_for_rotations(rotations, speed_front * speed, speed_left * speed, speed_right * speed, brake)
-
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        mode = sys.argv[1].lower()
+        if mode == "pc":
+            pc_main()
+        elif mode == "robot":
+            robot_main()
+        else:
+            print("Mode accepter 'pc' ou 'robot'")
+    else:
+        print("Utilisez python main.py pc ou python3 main.py robot")
