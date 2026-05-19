@@ -5,7 +5,7 @@ import struct
 import threading
 
 class Receiver:
-    def __init__(self, ip = "", port = 8080, max_packet_size = 1400, queue_size = 1):
+    def __init__(self, ip = "", port = 8080, max_packet_size = 1400):
         self.ip = ip
         self.port = port
         self.max_packet_size = max_packet_size

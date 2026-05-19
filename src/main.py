@@ -20,7 +20,7 @@ def pc_main():
         VM_upcam = np.eye(3)
         VM_downcam = np.eye(3)
 
-    analyser = Analyser(receiver, state, VM_upcam, VM_downcam)
+    analyser = Analyser(receiver, state, VM_upcam, VM_downcam, debug=True)
     controller = Controller(state, deadzone_cm=8.0)
     sender = Sender(robot_ip="10.42.0.27", robot_port=5000)
 

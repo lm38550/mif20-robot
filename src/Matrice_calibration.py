@@ -86,10 +86,10 @@ if __name__ == "__main__":
     VM_downcam = calibrer_camera("Camera BAS (DownCam)", bottom_frame, pts_dst_down)
 
     # 4. Création du dossier et Sauvegarde
-    if not os.path.exists("data"):
-        os.makedirs("data")
+    if not os.path.exists("../data"):
+        os.makedirs("../data")
 
-    chemin_sauvegarde = "data/matrices_calibration.npz"
+    chemin_sauvegarde = "../data/matrices_calibration.npz"
     np.savez(chemin_sauvegarde, VM_upcam=VM_upcam, VM_downcam=VM_downcam)
 
     print(f"\nLes matrices sont sauvegardées dans '{chemin_sauvegarde}'.")

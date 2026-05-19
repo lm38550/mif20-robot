@@ -73,6 +73,10 @@ class Robot:
                     self.set_motors_speeds(speed_front, speed_left, speed_right, brake=False)
                 except socket.timeout:
                     self.stop_motors()
+                except KeyboardInterrupt:
+                    self.stop_motors()
+        except KeyboardInterrupt:
+            self.stop_motors()
         finally:
             self.close()
             self.leds.set_color("LEFT", "RED")
