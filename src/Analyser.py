@@ -5,6 +5,15 @@ import threading
 import time
 import utils
 
+
+def get_pos_or_None(pos1, pos2):
+    if pos1 is not None:
+        return pos1
+    if pos2 is not None:
+        return pos2
+    return None
+
+
 class Analyser(threading.Thread):
     def __init__(self, receiver, state, VM_upcam, VM_downcam, aruco_id=7, stride=2, ballcolor="red", debug=False):
         super().__init__()
@@ -28,15 +37,15 @@ class Analyser(threading.Thread):
         self.debug = debug
         self.debug_frame = None
 
-    def _get_roi_slice(self, frame, last_pos):
+    def _get_roi_slice(self, frame, last_pos, matrix):
         if last_pos is None:
-            return frame, (0, 0)
+            return frame, (0, 0), (frame.shape[:2][1],frame.shape[:2][0])
 
-        x, y = last_pos
+        x, y = utils.cm_to_pixel(last_pos, matrix)
         h, w = frame.shape[:2]
         x1, x2 = max(0, x - self.margin), min(w, x + self.margin)
         y1, y2 = max(0, y - self.margin), min(h, y + self.margin)
-        return frame[y1:y2, x1:x2], (x1, y1)
+        return frame[y1:y2, x1:x2], (x1, y1), (x2, y2)
 
     def _find_robot(self, frame) -> tuple[tuple[float, float], tuple[float, float]] | tuple[None, None]:
         corners, ids, _ = self.detector.detectMarkers(frame)
@@ -52,7 +61,7 @@ class Analyser(threading.Thread):
         return None, None
 
     def _find_ball(self, frame) -> tuple[float, float] | None:
-        if self.ballcolor is "red":
+        if self.ballcolor == "red":
             color = [[0, 40, 50], [18, 255, 255], [165, 10, 50], [179, 255, 255]]
         else:
             color =[[100, 40, 50], [110, 255, 255]]
@@ -93,8 +102,9 @@ class Analyser(threading.Thread):
 
         return None
 
-    def _process_camera(self, frame, matrix):
-        robot_roi, robot_offset = self._get_roi_slice(frame, self.state.get_robot_pos())
+    def _process_camera(self, frame, matrix, offset_y=0):
+        # 1. Recherche du Robot
+        robot_roi, robot_offset, robot_roi_max = self._get_roi_slice(frame, self.state.get_robot_pos(), matrix)
         robot_rpos, robot_rfront = self._find_robot(robot_roi)
         if robot_rpos is None:
             robot_rpos, robot_rfront = self._find_robot(frame)
@@ -104,11 +114,23 @@ class Analyser(threading.Thread):
         if robot_rpos is not None:
             robot_pos = utils.add_2d_coords(robot_rpos, robot_offset)
             robot_front = utils.add_2d_coords(robot_rfront, robot_offset)
+
+            # Dessin de Debug pour le Robot
+            if self.debug_frame is not None:
+                abs_pos = (int(robot_pos[0]), int(robot_pos[1] + offset_y))
+                abs_front = (int(robot_front[0]), int(robot_front[1] + offset_y))
+                cv2.circle(self.debug_frame, abs_pos, 6, (0, 255, 0), -1)
+                cv2.line(self.debug_frame, abs_pos, abs_front, (0, 255, 0), 2)
+                cv2.rectangle(self.debug_frame,
+                              (robot_offset[0], robot_offset[1] + offset_y),
+                              (robot_roi_max[0], robot_roi_max[1] + offset_y),
+                              (0, 255, 0), 2)
+
             robot_cm_pos = utils.pixel_to_cm(robot_pos, matrix)
             robot_cm_front = utils.pixel_to_cm(robot_front, matrix)
 
-
-        ball_roi, ball_offset = self._get_roi_slice(frame, self.state.get_ball_pos())
+        # 2. Recherche de la Balle
+        ball_roi, ball_offset, ball_roi_max = self._get_roi_slice(frame, self.state.get_ball_pos(), matrix)
         ball_rpos = self._find_ball(ball_roi)
         if ball_rpos is None:
             ball_rpos = self._find_ball(frame)
@@ -117,37 +139,49 @@ class Analyser(threading.Thread):
         ball_cm_pos = None
         if ball_rpos is not None:
             ball_pos = utils.add_2d_coords(ball_rpos, ball_offset)
+
+            # Dessin de Debug pour la Balle
+            if self.debug_frame is not None:
+                abs_ball = (int(ball_pos[0]), int(ball_pos[1] + offset_y))
+                cv2.circle(self.debug_frame, abs_ball, 8, (255, 0, 0), 2)
+                cv2.rectangle(self.debug_frame,
+                              (ball_offset[0], ball_offset[1] + offset_y),
+                              (ball_roi_max[0], ball_roi_max[1] + offset_y),
+                              (255, 0, 0), 2)
+
             ball_cm_pos = utils.pixel_to_cm(ball_pos, matrix)
 
-        return robot_rpos, robot_rfront, ball_rpos
-
+        return robot_cm_pos, robot_cm_front, ball_cm_pos
 
     def run(self):
         while True:
-            frame = self.receiver.test_get_last_frame()
+            try:
+                frame = self.receiver.get_last_frame()
 
-            if frame is not None:
-                mid = frame.shape[0] // 2
+                if frame is not None:
+                    if self.debug:
+                        self.debug_frame = frame.copy()
 
-                res_top = self._process_camera(frame[:mid, :], self.VM_upcam)
-                res_bottom = self._process_camera(frame[mid:, :], self.VM_downcam)
+                    mid = frame.shape[0] // 2
 
-                robot_pos = res_top[0] or res_bottom[0]
-                robot_front = res_top[1] or res_bottom[1]
-                ball_pos = res_top[2] or res_bottom[2]
+                    res_top = self._process_camera(frame[:mid, :], self.VM_upcam, 0)
+                    res_bottom = self._process_camera(frame[mid:, :], self.VM_downcam, offset_y=mid)
 
-                if robot_pos:
-                    self.state.update_robot(robot_pos, robot_front)
-                    print("updated robot pos")
+                    robot_pos = get_pos_or_None(res_top[0], res_bottom[0])
+                    robot_front = get_pos_or_None(res_top[1], res_bottom[1])
+                    ball_pos = get_pos_or_None(res_top[2], res_bottom[2])
 
-                if ball_pos:
-                    self.state.update_ball(ball_pos)
-                    print("updated ball pos")
+                    if robot_pos is not None:
+                        self.state.update_robot(robot_pos, robot_front)
+                        #print(f"updated robot pos at {robot_pos}")
 
-                if self.debug:
-                    self.debug_frame = frame.copy()
-                    if self.debug_frame is not None:
-                        cv2.imshow("Received Frame", self.debug_frame)
+                    if ball_pos is not None:
+                        self.state.update_ball(ball_pos)
+                        #print(f"updated ball pos at {ball_pos}")
 
-            else :
+                else :
+                    time.sleep(0.005)
+
+            except Exception as e:
+                print(f"[Analyser] Erreur: {e}")
                 time.sleep(0.005)
