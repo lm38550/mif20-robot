@@ -98,12 +98,12 @@ def pc_main():
     try:
         while not should_stop.is_set():
             if auto_controlled:
-                speed_front, speed_right, speed_left = controller.compute_v_auto()
+                speed_front, speed_left, speed_right = controller.compute_v_auto()
             else:
-                speed_front, speed_right, speed_left = controller.compute_v_controller()
+                speed_front, speed_left, speed_right = controller.compute_v_controller()
 
             if speed_front != last_speed_front or speed_left != last_speed_left or speed_right != last_speed_right:
-                sender.send_packet(speed_front, speed_right, speed_left)
+                sender.send_packet(speed_front, speed_left, speed_right)
 
             last_speed_front = speed_front
             last_speed_left = speed_left

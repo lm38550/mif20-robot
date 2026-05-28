@@ -25,7 +25,6 @@ class Robot:
         print("socket setup")
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("0.0.0.0", self.port))
-        self.sock.settimeout(1.0)
 
         try:
             self.motors = {
@@ -69,14 +68,14 @@ class Robot:
             while self.running:
                 try:
                     data, addr = self.sock.recvfrom(12)
-                    print("message recu")
-                    speed_front, speed_right, speed_left = struct.unpack('fff', data)
+                    # print("message recu")
+                    speed_front, speed_left, speed_right = struct.unpack('fff', data)
 
                     speed_front = clamp(speed_front, -100, 100)
                     speed_left = clamp(speed_left, -100, 100)
                     speed_right = clamp(speed_right, -100, 100)
 
-                    print("puissance moteur max")
+                    print("v:", speed_front, speed_left, speed_right)
                     self.set_motors_speeds(speed_front, speed_left, speed_right, brake=False)
 
                 except socket.timeout:

@@ -25,6 +25,15 @@ class Controller:
         self.speed_left: float = 0.0
         self.speed_right: float = 0.0
 
+        self.ABSOLUTE_DIRECTIONS = [
+            [1, 0, -1], # -LEFT
+            [0, 1, -1], # +FRONT
+            [1, -1, 0], # -RIGHT
+            [-1, 0, 1], # +LEFT
+            [0, -1, 1], # -FRONT
+            [1, -1, 0], # +RIGHT
+        ]
+
         self.stop = (0.0, 0.0, 0.0)
 
     def compute_v_auto(self):
@@ -64,14 +73,14 @@ class Controller:
         self.last_calc = time.time()
 
         self.speed_front = -self.vx
-        self.speed_right = 0.5 * self.vx + 0.866 * self.vy
         self.speed_left = 0.5 * self.vx - 0.866 * self.vy
+        self.speed_right = 0.5 * self.vx + 0.866 * self.vy
 
-        return self.speed_front, self.speed_right, self.speed_left
+        return self.speed_front, self.speed_left, self.speed_right
 
     def compute_v_controller(self):
         # --- Translation (joystick gauche) ---
-        x = -self.left_joystick_x / 32768.0
+        x = self.left_joystick_x / 32768.0
         y = -self.left_joystick_y / 32768.0
 
         movement_angle = math.atan2(y, x)
@@ -81,9 +90,21 @@ class Controller:
             cosine = math.cos(movement_angle)
             sine = math.sin(movement_angle)
 
-            self.speed_front = movement_speed * (-cosine)
-            self.speed_right = movement_speed * (0.5 * cosine + 0.866 * sine)
-            self.speed_left = movement_speed * (0.5 * cosine - 0.866 * sine)
+            # self.speed_front = -movement_speed * cosine
+            # self.speed_right = -movement_speed * (-0.5 * cosine + 0.866 * sine)
+            # self.speed_left = -movement_speed * (-0.5 * cosine - 0.866 * sine)
+
+            # index = (int(round(movement_angle / (2.0 * math.pi / 6.0))) - 1) % 6
+
+            movement_angle = movement_angle + 2.0 * math.pi if movement_angle < 0.0 else movement_angle
+            movement_angle = movement_angle % (2.0 * math.pi)
+
+            num_directions = len(self.ABSOLUTE_DIRECTIONS)
+            index = int(movement_angle * num_directions / (2.0 * math.pi)) % num_directions
+            print(self.ABSOLUTE_DIRECTIONS[index])
+            self.speed_front = movement_speed * self.ABSOLUTE_DIRECTIONS[index][0]
+            self.speed_left  = movement_speed * self.ABSOLUTE_DIRECTIONS[index][1]
+            self.speed_right = movement_speed * self.ABSOLUTE_DIRECTIONS[index][2]
         else:
             # --- Rotation (joystick droit) ---
             rx = self.right_joystick_x / 32768.0
