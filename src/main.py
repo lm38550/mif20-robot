@@ -84,8 +84,6 @@ def pc_main():
                     stop_gamepad_thread()
                 else :
                     start_gamepad_thread()
-                sender.send_packet(50.0, 50.0, 50.0)
-                cv2.waitKey(100)
                 sender.send_packet(0.0, 0.0, 0.0)
 
     keyboard_thread = threading.Thread(target=keyboard_loop, daemon=True)
@@ -120,10 +118,11 @@ def pc_main():
                     r_pos_px = utils.cm_to_pixel(r_pos_cm, robot_matrix)
                     b_pos_px = utils.cm_to_pixel(b_pos_cm, ball_matrix)
 
-                    cv2.line(analyser.debug_frame, r_pos_px, r_pos_cm - (controller.vx, controller.vy), (255,255,0), 3)
+                    # cv2.line(analyser.debug_frame, r_pos_px, r_pos_cm - (controller.vx, controller.vy), (255,255,0), 3)
 
 
                 cv2.imshow("Received Frame - Debug", analyser.debug_frame)
+                cv2.waitKey(1)
 
     except Exception as e:
         print("Exception:", e)
@@ -181,10 +180,7 @@ def test_main():
                         cv2.line(analyser.debug_frame, b_pos_px, r_pos_px, color=(255,255,0), thickness=3)
 
                 cv2.imshow("Received Frame - Debug", analyser.debug_frame)
-
-            if cv2.waitKey(5) & 0xFF == ord('q'):
-                print("Fermeture demandée par l'utilisateur.")
-                break
+                cv2.waitKey(1)
     except:
         pass
     finally:
