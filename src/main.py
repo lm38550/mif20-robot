@@ -7,11 +7,12 @@ def pc_main():
     from State import State
     from Controller import Controller
     from Sender import Sender
+    import readchar
     import utils
     import numpy as np
     import cv2
     import threading
-    from inputs import get_gamepad
+    import inputs
     import time
 
     state = State()
@@ -32,13 +33,17 @@ def pc_main():
     receiver.start()
     analyser.start()
 
+    should_stop = threading.Event()
+    should_kill_gamepad_thread = threading.Event()
     auto_controlled = True
 
     def gamepad_loop():
         last_event = None
-        while True:
+
+        while not should_kill_gamepad_thread.is_set():
             try:
-                events = get_gamepad()
+                events = inputs.get_gamepad()
+
                 for event in events:
                     if event.code == "ABS_X":
                         controller.left_joystick_x = event.state
@@ -49,26 +54,60 @@ def pc_main():
                     elif event.code == "ABS_RY":
                         controller.right_joystick_y = event.state
                     last_event = event.code
-            except Exception as e:
-                pass
+            except inputs.UnpluggedError:
+                print("No gamepad found")
+
+        should_kill_gamepad_thread.clear()
 
 
     gamepad_thread = threading.Thread(target=gamepad_loop, daemon=True)
+
     def start_gamepad_thread():
         gamepad_thread.start()
 
     def stop_gamepad_thread():
+        should_kill_gamepad_thread.set()
         gamepad_thread.join()
 
+    def keyboard_loop():
+        nonlocal auto_controlled
+
+        while not should_stop.is_set():
+            key = readchar.readkey()
+            if key == 'q' or key == readchar.key.CTRL_C:
+                print("Fermeture demandée par l'utilisateur.")
+                should_stop.set()
+            elif key == 'm':
+                print("Changement mode de contrôle")
+                auto_controlled = not auto_controlled
+                if auto_controlled:
+                    stop_gamepad_thread()
+                else :
+                    start_gamepad_thread()
+                sender.send_packet(50.0, 50.0, 50.0)
+                cv2.waitKey(100)
+                sender.send_packet(0.0, 0.0, 0.0)
+
+    keyboard_thread = threading.Thread(target=keyboard_loop, daemon=True)
+    keyboard_thread.start()
+
+    last_speed_front = 0
+    last_speed_left = 0
+    last_speed_right = 0
 
     try:
-        while True:
+        while not should_stop.is_set():
             if auto_controlled:
                 speed_front, speed_right, speed_left = controller.compute_v_auto()
             else:
                 speed_front, speed_right, speed_left = controller.compute_v_controller()
 
-            sender.send_packet(speed_front, speed_right, speed_left)
+            if speed_front != last_speed_front or speed_left != last_speed_left or speed_right != last_speed_right:
+                sender.send_packet(speed_front, speed_right, speed_left)
+
+            last_speed_front = speed_front
+            last_speed_left = speed_left
+            last_speed_right = speed_right
 
             if analyser.debug_frame is not None:
                 r_pos_cm = state.get_robot_pos()
@@ -86,28 +125,17 @@ def pc_main():
 
                 cv2.imshow("Received Frame - Debug", analyser.debug_frame)
 
-            key = cv2.waitKey(50)
-            if key == ord('q'):
-                print("Fermeture demandée par l'utilisateur.")
-                break
-            elif key == ord('m'):
-                auto_controlled = not auto_controlled
-                if auto_controlled:
-                    stop_gamepad_thread()
-                else :
-                    start_gamepad_thread()
-                sender.send_packet(50.0, 50.0, 50.0)
-                cv2.waitKey(100)
-                sender.send_packet(0.0, 0.0, 0.0)
-
-
     except Exception as e:
-        print(e)
-
+        print("Exception:", e)
     finally:
+        keyboard_thread.join()
+        if not auto_controlled:
+            stop_gamepad_thread()
+
         sender.send_packet(0.0, 0.0, 0.0)
         receiver.stop()
         sender.close()
+        analyser.stop()
 
 def test_main():
     from Receiver import Receiver

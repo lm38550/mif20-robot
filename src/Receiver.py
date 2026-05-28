@@ -16,20 +16,27 @@ class Receiver:
 
         self.last_frame = None
         self.lock = threading.Lock()
-        self.running = False
+        self.running = threading.Event()
         self.thread = None
 
     def start(self):
-        self.running = True
+        self.running = threading.Event()
         self.thread = threading.Thread(target = self._receive_loop, daemon = True)
         self.thread.start()
         print(f"Receiver started on {self.ip}:{self.port}")
 
     def stop(self):
-        self.running = False
+        self.running.set()
+
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except socket.error:
+            pass
+        
+        self.sock.close()
+
         if self.thread:
             self.thread.join()
-        self.sock.close()
 
     def _receive_loop(self):
         data_buffer = {}
@@ -38,7 +45,7 @@ class Receiver:
         message_header = 4
         header_size = 8
 
-        while self.running:
+        while not self.running.is_set():
             try:
                 packet, addr = self.sock.recvfrom(self.max_packet_size)
                 packet_id, frame_id = struct.unpack('II', packet[:header_size])
@@ -54,7 +61,9 @@ class Receiver:
 
 
             except socket.error:
-                continue
+                break
+            except struct.error:
+                break
 
     def _assemble_frame(self, data_buffer, messageHeader, frame_id):
         try:

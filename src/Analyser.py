@@ -37,6 +37,8 @@ class Analyser(threading.Thread):
         self.debug = debug
         self.debug_frame = None
 
+        self.should_stop = threading.Event()
+
     def _get_roi_slice(self, frame, last_pos, matrix):
         if last_pos is None:
             return frame, (0, 0), (frame.shape[:2][1],frame.shape[:2][0])
@@ -154,7 +156,7 @@ class Analyser(threading.Thread):
         return robot_cm_pos, robot_cm_front, ball_cm_pos
 
     def run(self):
-        while True:
+        while not self.should_stop.is_set():
             try:
                 frame = self.receiver.get_last_frame()
 
@@ -185,3 +187,7 @@ class Analyser(threading.Thread):
             except Exception as e:
                 print(f"[Analyser] Erreur: {e}")
                 time.sleep(0.005)
+
+    def stop(self):
+        self.should_stop.set()
+        self.join()
