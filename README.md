@@ -8,10 +8,15 @@ Cette UE nous a permis de combiner une grande partie de ce que nous avons appris
 
 Ce projet était à réaliser en groupe de 3/4 personnes, notre groupe se compose de :
 
-MOREL Louis
-MOSCHOU Minas
-POULETTE Killian
+MOREL Louis  
+MOSCHOU Minas  
+POULETTE Killian  
 
 # Rapport
 
 Un rapport complet expliquant les différentes étapes et manipulations à réaliser est disponible [ICI](https://github.com/lm38550/mif20-robot/blob/main/Project%20Transversal%20Innovant.pdf)
+
+# Equipement nécessaire
+
+Pour ce projet nous avons utilisé un Raspberry PI afin de servir de router Wi-Fi  
+Le code exécuté sur la machine est écrit en Python
