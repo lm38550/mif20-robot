@@ -6,7 +6,11 @@ Ce projet a été réalisé pendant mon Master 1, de Février à Juin 2026
 
 Dans le cadre de l'UE projet transversale (MIF20) à l'UCBL Lyon 1  
 Nous avons réalisé un robot avec pour objectif de pouvoir "Jouer au football"  
-Cette UE nous a permis de combiner une grande partie de ce que nous avons appris précédemment dans toutes les matières confondues  
+Cette UE nous a permis de combiner une grande partie de ce que nous avons appris précédemment dans toutes les matières confondues :  
+* Analyse d'image (suivi de balle et du robot)
+* Gestion de réseau (routage, forwarding, ...)
+* Gestion de projet
+* Programmation des différents mouvements
 
 # Groupe
 
